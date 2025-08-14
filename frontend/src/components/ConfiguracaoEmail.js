@@ -15,9 +15,10 @@ import {
   Eye,
   EyeOff,
   Info,
-  Code,
   FileText,
-  RefreshCw
+  RefreshCw,
+  Palette,
+  Monitor
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -31,21 +32,54 @@ const ConfiguracaoEmail = () => {
     gmail_password: '',
     assunto_manual: 'Instruções para Coleta de Dados - Campanha de Marketing',
     assunto_automatica: 'Confirmação de Acesso - Campanha de Marketing',
-    corpo_manual: '',
-    corpo_automatica: '',
+    template_manual: {
+      titulo: "Instruções para Coleta Manual de Dados",
+      saudacao: "Olá {{NOME_INFLUENCIADOR}}!",
+      introducao: "Obrigado por se cadastrar em nossa plataforma para compartilhar os resultados de suas campanhas de marketing.",
+      corpo_principal: "",
+      instrucoes: "",
+      informacoes_adicionais: "",
+      despedida: "Entre em contato conosco se tiver dúvidas: {{EMAIL_CLIENTE}}",
+      assinatura: "Equipe {{NOME_CLIENTE}}",
+      cor_principal: "#007BFF",
+      mostrar_redes_sociais: true,
+      incluir_data_cadastro: true
+    },
+    template_automatica: {
+      titulo: "Confirmação de Coleta Automática",
+      saudacao: "Olá {{NOME_INFLUENCIADOR}}!",
+      introducao: "Obrigado por se cadastrar em nossa plataforma para compartilhar os resultados de suas campanhas de marketing.",
+      corpo_principal: "",
+      instrucoes: "",
+      informacoes_adicionais: "",
+      despedida: "Entre em contato conosco se tiver dúvidas: {{EMAIL_CLIENTE}}",
+      assinatura: "Equipe {{NOME_CLIENTE}}",
+      cor_principal: "#2196F3",
+      mostrar_redes_sociais: true,
+      incluir_data_cadastro: true
+    },
     google_drive_folder_id: ''
   });
 
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingTest, setLoadingTest] = useState(false);
-  const [loadingTemplates, setLoadingTemplates] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
   const [testEmail, setTestEmail] = useState('');
   const [hasConfig, setHasConfig] = useState(false);
   const [activeTab, setActiveTab] = useState('config'); // config, manual, automatica
-  const [placeholders, setPlaceholders] = useState([]);
+  const [previewHtml, setPreviewHtml] = useState('');
+
+  const cores = [
+    { nome: "Azul", valor: "#2196F3" },
+    { nome: "Verde", valor: "#4CAF50" },
+    { nome: "Roxo", valor: "#9C27B0" },
+    { nome: "Laranja", valor: "#FF9800" },
+    { nome: "Vermelho", valor: "#F44336" },
+    { nome: "Cinza", valor: "#607D8B" }
+  ];
 
   const fetchConfig = async () => {
     try {
@@ -57,8 +91,8 @@ const ConfiguracaoEmail = () => {
         gmail_password: '', // Por segurança, não mostrar a senha
         assunto_manual: response.data.assunto_manual,
         assunto_automatica: response.data.assunto_automatica,
-        corpo_manual: response.data.corpo_manual || '',
-        corpo_automatica: response.data.corpo_automatica || '',
+        template_manual: response.data.template_manual || formData.template_manual,
+        template_automatica: response.data.template_automatica || formData.template_automatica,
         google_drive_folder_id: response.data.google_drive_folder_id || ''
       });
       setHasConfig(true);
@@ -72,19 +106,16 @@ const ConfiguracaoEmail = () => {
 
   const fetchTemplates = async () => {
     try {
-      setLoadingTemplates(true);
       const response = await axios.get(`${API}/email-templates`);
-      if (!formData.corpo_manual) {
-        setFormData(prev => ({ ...prev, corpo_manual: response.data.manual }));
+      if (!hasConfig) {
+        setFormData(prev => ({
+          ...prev,
+          template_manual: response.data.manual,
+          template_automatica: response.data.automatica
+        }));
       }
-      if (!formData.corpo_automatica) {
-        setFormData(prev => ({ ...prev, corpo_automatica: response.data.automatica }));
-      }
-      setPlaceholders(response.data.placeholders || []);
     } catch (err) {
       console.error('Erro ao carregar templates:', err);
-    } finally {
-      setLoadingTemplates(false);
     }
   };
 
@@ -94,11 +125,23 @@ const ConfiguracaoEmail = () => {
   }, []);
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
+    const { name, value, type, checked } = e.target;
+    
+    if (name.includes('.')) {
+      const [parent, field] = name.split('.');
+      setFormData(prev => ({
+        ...prev,
+        [parent]: {
+          ...prev[parent],
+          [field]: type === 'checkbox' ? checked : value
+        }
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        [name]: type === 'checkbox' ? checked : value
+      }));
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -149,19 +192,33 @@ const ConfiguracaoEmail = () => {
     }
   };
 
-  const resetToDefault = (type) => {
-    if (type === 'manual') {
-      fetchTemplates().then(() => {
-        const response = axios.get(`${API}/email-templates`).then(res => {
-          setFormData(prev => ({ ...prev, corpo_manual: res.data.manual }));
-        });
+  const handlePreview = async (modalidade) => {
+    setLoadingPreview(true);
+    try {
+      const template = modalidade === 'manual' ? formData.template_manual : formData.template_automatica;
+      const response = await axios.post(`${API}/preview-email`, template, {
+        params: { modalidade }
       });
-    } else {
-      fetchTemplates().then(() => {
-        const response = axios.get(`${API}/email-templates`).then(res => {
-          setFormData(prev => ({ ...prev, corpo_automatica: res.data.automatica }));
-        });
-      });
+      setPreviewHtml(response.data.html);
+    } catch (err) {
+      setError('Erro ao gerar preview do email');
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
+
+  const resetToDefault = async (type) => {
+    try {
+      const response = await axios.get(`${API}/email-templates`);
+      if (type === 'manual') {
+        setFormData(prev => ({ ...prev, template_manual: response.data.manual }));
+      } else {
+        setFormData(prev => ({ ...prev, template_automatica: response.data.automatica }));
+      }
+      setSuccess(`Template ${type} resetado com sucesso!`);
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      setError('Erro ao resetar template');
     }
   };
 
@@ -180,7 +237,7 @@ const ConfiguracaoEmail = () => {
             </Link>
             <h1 className="text-xl font-semibold text-gray-900 flex items-center">
               <Settings className="h-6 w-6 mr-2" />
-              Configuração Avançada de Email
+              Configuração de Email
             </h1>
             <div className="w-20"></div>
           </div>
@@ -216,7 +273,7 @@ const ConfiguracaoEmail = () => {
                 }`}
               >
                 <Settings className="h-4 w-4 inline mr-2" />
-                Configurações Básicas
+                Configurações
               </button>
               <button
                 onClick={() => setActiveTab('manual')}
@@ -237,7 +294,7 @@ const ConfiguracaoEmail = () => {
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                <Code className="h-4 w-4 inline mr-2" />
+                <Palette className="h-4 w-4 inline mr-2" />
                 Email Automático
               </button>
             </nav>
@@ -249,23 +306,23 @@ const ConfiguracaoEmail = () => {
               <div className="space-y-8">
                 <div className="text-center mb-8">
                   <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                    Configurações do Sistema de Email
+                    Configurações do Sistema
                   </h2>
                   <p className="text-gray-600">
-                    Configure as credenciais do Gmail e informações básicas
+                    Configure as credenciais e informações básicas do sistema
                   </p>
                 </div>
 
                 {/* Dados do Cliente */}
                 <div className="bg-gray-50 rounded-lg p-6">
                   <h3 className="text-lg font-medium text-gray-900 mb-4">
-                    Dados do Cliente
+                    Dados da Empresa
                   </h3>
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Nome da Empresa/Cliente *
+                        Nome da Empresa *
                       </label>
                       <div className="relative">
                         <User className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
@@ -283,7 +340,7 @@ const ConfiguracaoEmail = () => {
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Email do Cliente *
+                        Email de Contato *
                       </label>
                       <div className="relative">
                         <Mail className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
@@ -301,7 +358,7 @@ const ConfiguracaoEmail = () => {
                   </div>
                 </div>
 
-                {/* Configuração Gmail */}
+                {/* Gmail Config */}
                 <div className="bg-blue-50 rounded-lg p-6 border border-blue-200">
                   <h3 className="text-lg font-medium text-gray-900 mb-4">
                     Configuração do Gmail
@@ -327,34 +384,30 @@ const ConfiguracaoEmail = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Email do Gmail *
                       </label>
-                      <div className="relative">
-                        <Mail className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                        <input
-                          type="email"
-                          name="gmail_email"
-                          value={formData.gmail_email}
-                          onChange={handleChange}
-                          required
-                          className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
-                          placeholder="seu@gmail.com"
-                        />
-                      </div>
+                      <input
+                        type="email"
+                        name="gmail_email"
+                        value={formData.gmail_email}
+                        onChange={handleChange}
+                        required
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
+                        placeholder="seu@gmail.com"
+                      />
                     </div>
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Senha de App do Gmail {hasConfig ? '' : '*'}
+                        Senha de App {hasConfig ? '(opcional)' : '*'}
                       </label>
                       <div className="relative">
-                        <Lock className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
                         <input
                           type={showPassword ? "text" : "password"}
                           name="gmail_password"
                           value={formData.gmail_password}
                           onChange={handleChange}
                           required={!hasConfig}
-                          className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
-                          placeholder={hasConfig ? "Deixe em branco para manter" : "Senha de app (16 caracteres)"}
+                          className="w-full pl-4 pr-12 py-3 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
+                          placeholder={hasConfig ? "Deixe em branco para manter" : "Senha de app"}
                         />
                         <button
                           type="button"
@@ -368,7 +421,7 @@ const ConfiguracaoEmail = () => {
                   </div>
                 </div>
 
-                {/* Assuntos dos Emails */}
+                {/* Assuntos */}
                 <div className="bg-green-50 rounded-lg p-6 border border-green-200">
                   <h3 className="text-lg font-medium text-gray-900 mb-4">
                     Assuntos dos Emails
@@ -385,7 +438,6 @@ const ConfiguracaoEmail = () => {
                         value={formData.assunto_manual}
                         onChange={handleChange}
                         className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
-                        placeholder="Assunto do email para coleta manual"
                       />
                     </div>
 
@@ -399,13 +451,12 @@ const ConfiguracaoEmail = () => {
                         value={formData.assunto_automatica}
                         onChange={handleChange}
                         className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
-                        placeholder="Assunto do email para coleta automática"
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Google Drive (Opcional) */}
+                {/* Google Drive */}
                 <div className="bg-yellow-50 rounded-lg p-6 border border-yellow-200">
                   <h3 className="text-lg font-medium text-gray-900 mb-4">
                     Google Drive (Opcional)
@@ -421,10 +472,10 @@ const ConfiguracaoEmail = () => {
                       value={formData.google_drive_folder_id}
                       onChange={handleChange}
                       className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-purple-500 focus:border-purple-500"
-                      placeholder="ID da pasta onde estão os vídeos de instrução"
+                      placeholder="ID da pasta onde estão os vídeos"
                     />
                     <p className="text-xs text-gray-600 mt-1">
-                      O ID está na URL da pasta: drive.google.com/drive/folders/<strong>ID_DA_PASTA</strong>
+                      Encontre o ID na URL: drive.google.com/drive/folders/<strong>ID_DA_PASTA</strong>
                     </p>
                   </div>
                 </div>
@@ -437,59 +488,194 @@ const ConfiguracaoEmail = () => {
                 <div className="flex justify-between items-start">
                   <div>
                     <h3 className="text-xl font-bold text-gray-900 mb-2">
-                      📋 Template do Email - Modalidade Manual
+                      📋 Email para Coleta Manual
                     </h3>
-                    <p className="text-gray-600 mb-4">
-                      Personalize o conteúdo do email enviado para influenciadores que escolheram coleta manual
+                    <p className="text-gray-600">
+                      Configure o email enviado para influenciadores que escolheram coleta manual
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => resetToDefault('manual')}
-                    className="flex items-center px-3 py-2 text-sm bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
-                  >
-                    <RefreshCw className="h-4 w-4 mr-1" />
-                    Resetar
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handlePreview('manual')}
+                      disabled={loadingPreview}
+                      className="flex items-center px-3 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+                    >
+                      {loadingPreview ? <Loader2 className="animate-spin h-4 w-4 mr-1" /> : <Monitor className="h-4 w-4 mr-1" />}
+                      Preview
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resetToDefault('manual')}
+                      className="flex items-center px-3 py-2 text-sm bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
+                    >
+                      <RefreshCw className="h-4 w-4 mr-1" />
+                      Resetar
+                    </button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  <div className="lg:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Corpo do Email (HTML)
-                    </label>
-                    <textarea
-                      name="corpo_manual"
-                      value={formData.corpo_manual}
-                      onChange={handleChange}
-                      rows={25}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
-                      placeholder="Digite o conteúdo HTML do email..."
-                    />
-                  </div>
-
-                  <div>
-                    <h4 className="text-sm font-medium text-gray-700 mb-3">
-                      📝 Placeholders Disponíveis
-                    </h4>
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-2">
-                      {placeholders.map((placeholder, index) => (
-                        <div key={index} className="text-xs">
-                          <code className="bg-blue-100 px-2 py-1 rounded text-blue-800 font-mono">
-                            {placeholder.split(' - ')[0]}
-                          </code>
-                          <p className="text-gray-600 mt-1">{placeholder.split(' - ')[1]}</p>
-                        </div>
-                      ))}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Título do Email
+                      </label>
+                      <input
+                        type="text"
+                        name="template_manual.titulo"
+                        value={formData.template_manual.titulo}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                      />
                     </div>
 
-                    <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                      <h5 className="text-xs font-medium text-yellow-800 mb-2">💡 Dicas:</h5>
-                      <ul className="text-xs text-yellow-700 space-y-1">
-                        <li>• Use HTML para formatação</li>
-                        <li>• Os placeholders serão substituídos automaticamente</li>
-                        <li>• Teste sempre antes de usar</li>
-                      </ul>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Saudação
+                      </label>
+                      <input
+                        type="text"
+                        name="template_manual.saudacao"
+                        value={formData.template_manual.saudacao}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Introdução
+                      </label>
+                      <textarea
+                        name="template_manual.introducao"
+                        value={formData.template_manual.introducao}
+                        onChange={handleChange}
+                        rows={3}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Mensagem Principal
+                      </label>
+                      <textarea
+                        name="template_manual.corpo_principal"
+                        value={formData.template_manual.corpo_principal}
+                        onChange={handleChange}
+                        rows={3}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="Explique o que o influenciador precisa fazer..."
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Instruções Detalhadas
+                      </label>
+                      <textarea
+                        name="template_manual.instrucoes"
+                        value={formData.template_manual.instrucoes}
+                        onChange={handleChange}
+                        rows={4}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="Instruções passo a passo, links de vídeos, etc..."
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Informações Adicionais
+                      </label>
+                      <textarea
+                        name="template_manual.informacoes_adicionais"
+                        value={formData.template_manual.informacoes_adicionais}
+                        onChange={handleChange}
+                        rows={4}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="Informações extras, dicas, lembretes..."
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Despedida
+                      </label>
+                      <input
+                        type="text"
+                        name="template_manual.despedida"
+                        value={formData.template_manual.despedida}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Assinatura
+                      </label>
+                      <input
+                        type="text"
+                        name="template_manual.assinatura"
+                        value={formData.template_manual.assinatura}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Cor Principal
+                      </label>
+                      <div className="flex gap-2 flex-wrap">
+                        {cores.map((cor) => (
+                          <button
+                            key={cor.valor}
+                            type="button"
+                            onClick={() => setFormData(prev => ({
+                              ...prev,
+                              template_manual: {
+                                ...prev.template_manual,
+                                cor_principal: cor.valor
+                              }
+                            }))}
+                            className={`w-8 h-8 rounded-full border-2 ${
+                              formData.template_manual.cor_principal === cor.valor 
+                                ? 'border-gray-800 scale-110' 
+                                : 'border-gray-300'
+                            } transition-all`}
+                            style={{ backgroundColor: cor.valor }}
+                            title={cor.nome}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="flex items-center">
+                        <input
+                          type="checkbox"
+                          name="template_manual.mostrar_redes_sociais"
+                          checked={formData.template_manual.mostrar_redes_sociais}
+                          onChange={handleChange}
+                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span className="ml-2 text-sm text-gray-700">Mostrar redes sociais cadastradas</span>
+                      </label>
+                      
+                      <label className="flex items-center">
+                        <input
+                          type="checkbox"
+                          name="template_manual.incluir_data_cadastro"
+                          checked={formData.template_manual.incluir_data_cadastro}
+                          onChange={handleChange}
+                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span className="ml-2 text-sm text-gray-700">Incluir data de cadastro</span>
+                      </label>
                     </div>
                   </div>
                 </div>
@@ -502,60 +688,218 @@ const ConfiguracaoEmail = () => {
                 <div className="flex justify-between items-start">
                   <div>
                     <h3 className="text-xl font-bold text-gray-900 mb-2">
-                      🔄 Template do Email - Modalidade Automática
+                      🔄 Email para Coleta Automática
                     </h3>
-                    <p className="text-gray-600 mb-4">
-                      Personalize o conteúdo do email enviado para influenciadores que escolheram coleta automática
+                    <p className="text-gray-600">
+                      Configure o email enviado para influenciadores que escolheram coleta automática
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => resetToDefault('automatica')}
-                    className="flex items-center px-3 py-2 text-sm bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
-                  >
-                    <RefreshCw className="h-4 w-4 mr-1" />
-                    Resetar
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handlePreview('automatica')}
+                      disabled={loadingPreview}
+                      className="flex items-center px-3 py-2 text-sm bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors"
+                    >
+                      {loadingPreview ? <Loader2 className="animate-spin h-4 w-4 mr-1" /> : <Monitor className="h-4 w-4 mr-1" />}
+                      Preview
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resetToDefault('automatica')}
+                      className="flex items-center px-3 py-2 text-sm bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
+                    >
+                      <RefreshCw className="h-4 w-4 mr-1" />
+                      Resetar
+                    </button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  <div className="lg:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Corpo do Email (HTML)
-                    </label>
-                    <textarea
-                      name="corpo_automatica"
-                      value={formData.corpo_automatica}
-                      onChange={handleChange}
-                      rows={25}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500 font-mono text-sm"
-                      placeholder="Digite o conteúdo HTML do email..."
-                    />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Título do Email
+                      </label>
+                      <input
+                        type="text"
+                        name="template_automatica.titulo"
+                        value={formData.template_automatica.titulo}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Saudação
+                      </label>
+                      <input
+                        type="text"
+                        name="template_automatica.saudacao"
+                        value={formData.template_automatica.saudacao}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Introdução
+                      </label>
+                      <textarea
+                        name="template_automatica.introducao"
+                        value={formData.template_automatica.introducao}
+                        onChange={handleChange}
+                        rows={3}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Mensagem Principal
+                      </label>
+                      <textarea
+                        name="template_automatica.corpo_principal"
+                        value={formData.template_automatica.corpo_principal}
+                        onChange={handleChange}
+                        rows={3}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
+                        placeholder="Explique como funcionará a coleta automática..."
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Instruções e Políticas
+                      </label>
+                      <textarea
+                        name="template_automatica.instrucoes"
+                        value={formData.template_automatica.instrucoes}
+                        onChange={handleChange}
+                        rows={4}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
+                        placeholder="Políticas de privacidade, LGPD, segurança..."
+                      />
+                    </div>
                   </div>
 
-                  <div>
-                    <h4 className="text-sm font-medium text-gray-700 mb-3">
-                      📝 Placeholders Disponíveis
-                    </h4>
-                    <div className="bg-green-50 border border-green-200 rounded-lg p-4 space-y-2">
-                      {placeholders.map((placeholder, index) => (
-                        <div key={index} className="text-xs">
-                          <code className="bg-green-100 px-2 py-1 rounded text-green-800 font-mono">
-                            {placeholder.split(' - ')[0]}
-                          </code>
-                          <p className="text-gray-600 mt-1">{placeholder.split(' - ')[1]}</p>
-                        </div>
-                      ))}
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Informações Sobre Coleta
+                      </label>
+                      <textarea
+                        name="template_automatica.informacoes_adicionais"
+                        value={formData.template_automatica.informacoes_adicionais}
+                        onChange={handleChange}
+                        rows={4}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
+                        placeholder="Quais dados serão coletados, como serão usados..."
+                      />
                     </div>
 
-                    <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                      <h5 className="text-xs font-medium text-yellow-800 mb-2">💡 Dicas:</h5>
-                      <ul className="text-xs text-yellow-700 space-y-1">
-                        <li>• Use HTML para formatação</li>
-                        <li>• Os placeholders serão substituídos automaticamente</li>
-                        <li>• Teste sempre antes de usar</li>
-                      </ul>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Despedida
+                      </label>
+                      <input
+                        type="text"
+                        name="template_automatica.despedida"
+                        value={formData.template_automatica.despedida}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
+                      />
                     </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Assinatura
+                      </label>
+                      <input
+                        type="text"
+                        name="template_automatica.assinatura"
+                        value={formData.template_automatica.assinatura}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Cor Principal
+                      </label>
+                      <div className="flex gap-2 flex-wrap">
+                        {cores.map((cor) => (
+                          <button
+                            key={cor.valor}
+                            type="button"
+                            onClick={() => setFormData(prev => ({
+                              ...prev,
+                              template_automatica: {
+                                ...prev.template_automatica,
+                                cor_principal: cor.valor
+                              }
+                            }))}
+                            className={`w-8 h-8 rounded-full border-2 ${
+                              formData.template_automatica.cor_principal === cor.valor 
+                                ? 'border-gray-800 scale-110' 
+                                : 'border-gray-300'
+                            } transition-all`}
+                            style={{ backgroundColor: cor.valor }}
+                            title={cor.nome}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="flex items-center">
+                        <input
+                          type="checkbox"
+                          name="template_automatica.mostrar_redes_sociais"
+                          checked={formData.template_automatica.mostrar_redes_sociais}
+                          onChange={handleChange}
+                          className="rounded border-gray-300 text-green-600 focus:ring-green-500"
+                        />
+                        <span className="ml-2 text-sm text-gray-700">Mostrar redes sociais cadastradas</span>
+                      </label>
+                      
+                      <label className="flex items-center">
+                        <input
+                          type="checkbox"
+                          name="template_automatica.incluir_data_cadastro"
+                          checked={formData.template_automatica.incluir_data_cadastro}
+                          onChange={handleChange}
+                          className="rounded border-gray-300 text-green-600 focus:ring-green-500"
+                        />
+                        <span className="ml-2 text-sm text-gray-700">Incluir data de cadastro</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Preview Modal */}
+            {previewHtml && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                <div className="bg-white rounded-lg max-w-2xl w-full max-h-[80vh] overflow-auto">
+                  <div className="p-6 border-b flex justify-between items-center">
+                    <h3 className="text-lg font-medium text-gray-900">Preview do Email</h3>
+                    <button
+                      onClick={() => setPreviewHtml('')}
+                      className="text-gray-400 hover:text-gray-600"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div className="p-6">
+                    <div 
+                      className="border rounded-lg overflow-hidden"
+                      dangerouslySetInnerHTML={{ __html: previewHtml }}
+                    />
                   </div>
                 </div>
               </div>
@@ -591,7 +935,7 @@ const ConfiguracaoEmail = () => {
               Testar Configuração
             </h3>
             <p className="text-sm text-gray-600 mb-4">
-              Envie um email de teste para verificar se a configuração está funcionando corretamente.
+              Envie um email de teste para verificar se tudo está funcionando.
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4">
