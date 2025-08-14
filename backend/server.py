@@ -1,15 +1,18 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, BackgroundTasks
+from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field
-from typing import List
+from pydantic import BaseModel, Field, EmailStr
+from typing import List, Optional
 import uuid
 from datetime import datetime
-
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from enum import Enum
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -20,13 +23,59 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
 # Create the main app without a prefix
-app = FastAPI()
+app = FastAPI(title="Portal Influenciadores", version="1.0.0")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Enums
+class ModalidadeEnum(str, Enum):
+    MANUAL = "manual"
+    AUTOMATICA = "automatica"
 
-# Define Models
+class StatusEnum(str, Enum):
+    ATIVO = "ativo"
+    INATIVO = "inativo"
+    PENDENTE = "pendente"
+
+# Models
+class InfluenciadorCreate(BaseModel):
+    nome: str = Field(..., min_length=2, max_length=100)
+    email: EmailStr
+    telefone: Optional[str] = Field(None, max_length=20)
+    instagram: Optional[str] = Field(None, max_length=100)
+    tiktok: Optional[str] = Field(None, max_length=100)
+    youtube: Optional[str] = Field(None, max_length=100)
+    modalidade: ModalidadeEnum
+    empresa: Optional[str] = Field(None, max_length=100)
+
+class Influenciador(InfluenciadorCreate):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    status: StatusEnum = StatusEnum.PENDENTE
+    data_cadastro: datetime = Field(default_factory=datetime.utcnow)
+    data_ultima_atualizacao: datetime = Field(default_factory=datetime.utcnow)
+
+class EmailConfig(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    cliente_email: EmailStr
+    cliente_nome: str
+    gmail_email: EmailStr
+    gmail_password: str  # App password do Gmail
+    assunto_manual: str = "Instruções para Coleta de Dados - Campanha de Marketing"
+    assunto_automatica: str = "Confirmação de Acesso - Campanha de Marketing"
+    google_drive_folder_id: Optional[str] = None
+    ativo: bool = True
+    data_criacao: datetime = Field(default_factory=datetime.utcnow)
+
+class EmailConfigCreate(BaseModel):
+    cliente_email: EmailStr
+    cliente_nome: str
+    gmail_email: EmailStr
+    gmail_password: str
+    assunto_manual: Optional[str] = None
+    assunto_automatica: Optional[str] = None
+    google_drive_folder_id: Optional[str] = None
+
 class StatusCheck(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     client_name: str
@@ -35,16 +84,267 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
-# Add your routes to the router instead of directly to app
+# Email Service
+class EmailService:
+    @staticmethod
+    async def get_email_config():
+        config = await db.email_config.find_one({"ativo": True})
+        if not config:
+            raise HTTPException(status_code=404, detail="Configuração de email não encontrada")
+        return EmailConfig(**config)
+    
+    @staticmethod
+    def create_manual_email_content(influenciador: Influenciador, config: EmailConfig) -> str:
+        return f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h2 style="color: #2c3e50;">Olá {influenciador.nome}!</h2>
+                
+                <p>Obrigado por se cadastrar em nossa plataforma para compartilhar os resultados de suas campanhas de marketing.</p>
+                
+                <p><strong>Modalidade escolhida:</strong> Coleta Manual</p>
+                
+                <div style="background-color: #f8f9fa; padding: 15px; border-left: 4px solid #007bff; margin: 20px 0;">
+                    <h3 style="margin-top: 0;">📋 Próximos Passos:</h3>
+                    <p>Durante o período da campanha, você deverá coletar manualmente os dados de suas redes sociais e nos enviar conforme as instruções.</p>
+                </div>
+                
+                <div style="background-color: #fff3cd; padding: 15px; border: 1px solid #ffeaa7; border-radius: 5px; margin: 20px 0;">
+                    <h4>📺 Vídeos com Instruções Detalhadas:</h4>
+                    <p>Preparamos vídeos explicativos para cada rede social:</p>
+                    <ul>
+                        <li><strong>Instagram:</strong> Como extrair dados de stories, posts e insights</li>
+                        <li><strong>TikTok:</strong> Como acessar analytics e métricas</li>
+                        <li><strong>YouTube:</strong> Como baixar relatórios do YouTube Studio</li>
+                    </ul>
+                    <p><em>Os links dos vídeos serão enviados em breve.</em></p>
+                </div>
+                
+                <div style="background-color: #e8f5e8; padding: 15px; border-radius: 5px; margin: 20px 0;">
+                    <h4>📱 Suas Redes Cadastradas:</h4>
+                    {f'<p><strong>Instagram:</strong> @{influenciador.instagram}</p>' if influenciador.instagram else ''}
+                    {f'<p><strong>TikTok:</strong> @{influenciador.tiktok}</p>' if influenciador.tiktok else ''}
+                    {f'<p><strong>YouTube:</strong> {influenciador.youtube}</p>' if influenciador.youtube else ''}
+                </div>
+                
+                <p style="margin-top: 30px;">
+                    <strong>Dúvidas?</strong><br>
+                    Entre em contato conosco: {config.cliente_email}
+                </p>
+                
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #ddd;">
+                <p style="font-size: 12px; color: #666;">
+                    Este email foi enviado automaticamente pelo sistema {config.cliente_nome}.<br>
+                    Data de cadastro: {influenciador.data_cadastro.strftime('%d/%m/%Y %H:%M')}
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+    @staticmethod
+    def create_automatic_email_content(influenciador: Influenciador, config: EmailConfig) -> str:
+        return f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h2 style="color: #2c3e50;">Olá {influenciador.nome}!</h2>
+                
+                <p>Obrigado por se cadastrar em nossa plataforma para compartilhar os resultados de suas campanhas de marketing.</p>
+                
+                <p><strong>Modalidade escolhida:</strong> Coleta Automática</p>
+                
+                <div style="background-color: #e3f2fd; padding: 15px; border-left: 4px solid #2196f3; margin: 20px 0;">
+                    <h3 style="margin-top: 0;">🔄 Coleta Automática Ativada</h3>
+                    <p>Durante o período de vigência da campanha, nossa equipe técnica terá acesso aos dados públicos de suas redes sociais para coleta automática de métricas.</p>
+                </div>
+                
+                <div style="background-color: #fff3cd; padding: 15px; border: 1px solid #ffeaa7; border-radius: 5px; margin: 20px 0;">
+                    <h4>🛡️ Privacidade e Segurança:</h4>
+                    <ul>
+                        <li>Coletamos apenas dados públicos e métricas de performance</li>
+                        <li>Não temos acesso a dados pessoais ou privados</li>
+                        <li>Todos os dados são tratados conforme LGPD</li>
+                        <li>Você pode cancelar a qualquer momento</li>
+                    </ul>
+                </div>
+                
+                <div style="background-color: #e8f5e8; padding: 15px; border-radius: 5px; margin: 20px 0;">
+                    <h4>📱 Suas Redes Monitoradas:</h4>
+                    {f'<p><strong>Instagram:</strong> @{influenciador.instagram}</p>' if influenciador.instagram else ''}
+                    {f'<p><strong>TikTok:</strong> @{influenciador.tiktok}</p>' if influenciador.tiktok else ''}
+                    {f'<p><strong>YouTube:</strong> {influenciador.youtube}</p>' if influenciador.youtube else ''}
+                </div>
+                
+                <div style="background-color: #f0f0f0; padding: 15px; border-radius: 5px; margin: 20px 0;">
+                    <h4>📊 Dados Coletados:</h4>
+                    <ul>
+                        <li>Número de visualizações, curtidas e comentários</li>
+                        <li>Alcance e impressões dos posts</li>
+                        <li>Engagement rate</li>
+                        <li>Crescimento de seguidores durante a campanha</li>
+                    </ul>
+                </div>
+                
+                <p style="margin-top: 30px;">
+                    <strong>Dúvidas?</strong><br>
+                    Entre em contato conosco: {config.cliente_email}
+                </p>
+                
+                <hr style="margin: 30px 0; border: none; border-top: 1px solid #ddd;">
+                <p style="font-size: 12px; color: #666;">
+                    Este email foi enviado automaticamente pelo sistema {config.cliente_nome}.<br>
+                    Data de cadastro: {influenciador.data_cadastro.strftime('%d/%m/%Y %H:%M')}
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+    @staticmethod
+    async def send_email(to_email: str, subject: str, html_content: str):
+        try:
+            config = await EmailService.get_email_config()
+            
+            # Configurar o servidor SMTP do Gmail
+            smtp_server = "smtp.gmail.com"
+            smtp_port = 587
+            
+            # Criar mensagem
+            msg = MIMEMultipart('alternative')
+            msg['From'] = f"{config.cliente_nome} <{config.gmail_email}>"
+            msg['To'] = to_email
+            msg['Subject'] = subject
+            
+            # Adicionar conteúdo HTML
+            html_part = MIMEText(html_content, 'html')
+            msg.attach(html_part)
+            
+            # Enviar email
+            server = smtplib.SMTP(smtp_server, smtp_port)
+            server.starttls()
+            server.login(config.gmail_email, config.gmail_password)
+            server.send_message(msg)
+            server.quit()
+            
+            logger.info(f"Email enviado com sucesso para {to_email}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Erro ao enviar email para {to_email}: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Erro ao enviar email: {str(e)}")
+
+# Background task para envio de email
+async def send_welcome_email(influenciador_data: dict):
+    try:
+        influenciador = Influenciador(**influenciador_data)
+        config = await EmailService.get_email_config()
+        
+        if influenciador.modalidade == ModalidadeEnum.MANUAL:
+            subject = config.assunto_manual
+            content = EmailService.create_manual_email_content(influenciador, config)
+        else:
+            subject = config.assunto_automatica
+            content = EmailService.create_automatic_email_content(influenciador, config)
+        
+        await EmailService.send_email(influenciador.email, subject, content)
+        
+        # Atualizar status do influenciador para ativo
+        await db.influenciadores.update_one(
+            {"id": influenciador.id},
+            {"$set": {"status": StatusEnum.ATIVO, "data_ultima_atualizacao": datetime.utcnow()}}
+        )
+        
+    except Exception as e:
+        logger.error(f"Erro no envio de email em background: {str(e)}")
+
+# Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Portal Influenciadores API", "version": "1.0.0"}
 
+@api_router.post("/influenciadores", response_model=Influenciador)
+async def criar_influenciador(
+    influenciador_data: InfluenciadorCreate, 
+    background_tasks: BackgroundTasks
+):
+    # Verificar se email já existe
+    existing = await db.influenciadores.find_one({"email": influenciador_data.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email já cadastrado")
+    
+    # Criar influenciador
+    influenciador = Influenciador(**influenciador_data.dict())
+    
+    # Inserir no banco
+    await db.influenciadores.insert_one(influenciador.dict())
+    
+    # Agendar envio de email em background
+    background_tasks.add_task(send_welcome_email, influenciador.dict())
+    
+    return influenciador
+
+@api_router.get("/influenciadores", response_model=List[Influenciador])
+async def listar_influenciadores():
+    influenciadores = await db.influenciadores.find().sort("data_cadastro", -1).to_list(1000)
+    return [Influenciador(**inf) for inf in influenciadores]
+
+@api_router.get("/influenciadores/{influenciador_id}", response_model=Influenciador)
+async def obter_influenciador(influenciador_id: str):
+    influenciador = await db.influenciadores.find_one({"id": influenciador_id})
+    if not influenciador:
+        raise HTTPException(status_code=404, detail="Influenciador não encontrado")
+    return Influenciador(**influenciador)
+
+@api_router.post("/email-config", response_model=EmailConfig)
+async def criar_config_email(config_data: EmailConfigCreate):
+    # Desativar configs anteriores
+    await db.email_config.update_many({}, {"$set": {"ativo": False}})
+    
+    # Criar nova configuração
+    config = EmailConfig(**config_data.dict())
+    await db.email_config.insert_one(config.dict())
+    
+    return config
+
+@api_router.get("/email-config", response_model=EmailConfig)
+async def obter_config_email():
+    return await EmailService.get_email_config()
+
+@api_router.post("/test-email")
+async def testar_email(email_destino: EmailStr):
+    try:
+        config = await EmailService.get_email_config()
+        
+        test_content = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; padding: 20px;">
+            <h2>Teste de Configuração de Email</h2>
+            <p>Esta é uma mensagem de teste do sistema {config.cliente_nome}.</p>
+            <p>Se você recebeu este email, a configuração está funcionando corretamente!</p>
+            <p><small>Data/Hora: {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}</small></p>
+        </body>
+        </html>
+        """
+        
+        await EmailService.send_email(
+            email_destino, 
+            "Teste de Configuração - Portal Influenciadores", 
+            test_content
+        )
+        
+        return {"message": "Email de teste enviado com sucesso!", "destinatario": email_destino}
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro no teste de email: {str(e)}")
+
+# Manter endpoints originais para compatibilidade
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
     status_dict = input.dict()
     status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
+    await db.status_checks.insert_one(status_obj.dict())
     return status_obj
 
 @api_router.get("/status", response_model=List[StatusCheck])
@@ -55,6 +355,7 @@ async def get_status_checks():
 # Include the router in the main app
 app.include_router(api_router)
 
+# Middleware
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
