@@ -5,6 +5,7 @@ import CadastroInfluenciador from "./components/CadastroInfluenciador";
 import ListaInfluenciadores from "./components/ListaInfluenciadores";
 import ConfiguracaoEmail from "./components/ConfiguracaoEmail";
 import Dashboard from "./components/Dashboard";
+import Campanhas from "./components/Campanhas";
 import Home from "./components/Home";
 
 function App() {
@@ -17,6 +18,7 @@ function App() {
           <Route path="/influenciadores" element={<ListaInfluenciadores />} />
           <Route path="/configuracao" element={<ConfiguracaoEmail />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/campanhas" element={<Campanhas />} />
         </Routes>
       </BrowserRouter>
     </div>

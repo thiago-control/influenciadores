@@ -24,6 +24,13 @@ const Home = () => {
                 Dashboard
               </Link>
               <Link 
+                to="/campanhas" 
+                className="text-gray-600 hover:text-blue-600 transition-colors flex items-center"
+              >
+                <Calendar className="h-4 w-4 mr-1" />
+                Campanhas
+              </Link>
+              <Link 
                 to="/cadastro" 
                 className="text-gray-600 hover:text-blue-600 transition-colors"
               >
@@ -60,11 +67,11 @@ const Home = () => {
         </div>
 
         {/* Feature Cards */}
-        <div className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {/* Dashboard Card */}
           <Link
             to="/dashboard"
-            className="relative group bg-gradient-to-br from-blue-500 to-blue-600 p-6 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue-500 rounded-lg shadow-lg hover:shadow-xl transition-all text-white"
+            className="relative group bg-gradient-to-br from-blue-500 to-blue-600 p-6 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue-500 rounded-lg shadow-lg hover:shadow-xl transition-all text-white lg:col-span-2"
           >
             <div>
               <span className="rounded-lg inline-flex p-3 bg-white/20 text-white ring-4 ring-white/10">
@@ -76,8 +83,34 @@ const Home = () => {
                 📊 Dashboard de Resultados
               </h3>
               <p className="mt-2 text-sm text-blue-100">
-                Visualize métricas, performance de campanhas e estatísticas 
-                detalhadas dos influenciadores.
+                Visualize métricas em tempo real, performance por rede social, 
+                engagement rates e crescimento de campanhas.
+              </p>
+            </div>
+            <span className="pointer-events-none absolute top-6 right-6 text-white/70 group-hover:text-white/90">
+              <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24">
+                <path d="m11.293 17.293 1.414 1.414L19.414 12l-6.707-6.707-1.414 1.414L15.586 11H6v2h9.586l-4.293 4.293z" />
+              </svg>
+            </span>
+          </Link>
+
+          {/* Campanhas Card */}
+          <Link
+            to="/campanhas"
+            className="relative group bg-gradient-to-br from-purple-500 to-purple-600 p-6 focus-within:ring-2 focus-within:ring-inset focus-within:ring-purple-500 rounded-lg shadow-lg hover:shadow-xl transition-all text-white"
+          >
+            <div>
+              <span className="rounded-lg inline-flex p-3 bg-white/20 text-white ring-4 ring-white/10">
+                <Calendar className="h-6 w-6" />
+              </span>
+            </div>
+            <div className="mt-8">
+              <h3 className="text-lg font-medium text-white">
+                📅 Campanhas
+              </h3>
+              <p className="mt-2 text-sm text-purple-100">
+                Gerencie campanhas completas, associe influenciadores, 
+                acompanhe métricas e controle status.
               </p>
             </div>
             <span className="pointer-events-none absolute top-6 right-6 text-white/70 group-hover:text-white/90">
@@ -154,8 +187,8 @@ const Home = () => {
                 Configuração de Email
               </h3>
               <p className="mt-2 text-sm text-gray-500">
-                Configure credenciais de email e personalize completamente as 
-                mensagens enviadas aos influenciadores.
+                Configure credenciais e personalize facilmente as mensagens 
+                enviadas aos influenciadores.
               </p>
             </div>
             <span className="pointer-events-none absolute top-6 right-6 text-gray-300 group-hover:text-gray-400">
@@ -173,12 +206,40 @@ const Home = () => {
               Funcionalidades
             </h2>
             <p className="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 sm:text-4xl">
-              Tudo que você precisa em um só lugar
+              Sistema completo de gestão
             </p>
           </div>
 
           <div className="mt-10">
             <div className="space-y-10 md:space-y-0 md:grid md:grid-cols-2 md:gap-x-8 md:gap-y-10">
+              <div className="relative">
+                <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
+                  <Calendar className="h-6 w-6" />
+                </div>
+                <p className="ml-16 text-lg leading-6 font-medium text-gray-900">
+                  Gerenciamento de Campanhas
+                </p>
+                <dd className="mt-2 ml-16 text-base text-gray-500">
+                  Crie, gerencie e monitore campanhas completas. Associe influenciadores, 
+                  defina orçamentos e acompanhe resultados em tempo real.
+                </dd>
+              </div>
+
+              <div className="relative">
+                <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
+                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-1l-4 4z" />
+                  </svg>
+                </div>
+                <p className="ml-16 text-lg leading-6 font-medium text-gray-900">
+                  Emails Amigáveis
+                </p>
+                <dd className="mt-2 ml-16 text-base text-gray-500">
+                  Interface simples para personalizar emails sem HTML. 
+                  Campos estruturados, preview visual e templates prontos.
+                </dd>
+              </div>
+
               <div className="relative">
                 <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
                   <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -191,36 +252,6 @@ const Home = () => {
                 <dd className="mt-2 ml-16 text-base text-gray-500">
                   Visualize métricas em tempo real, performance por rede social, 
                   engagement rates e crescimento de campanhas.
-                </dd>
-              </div>
-
-              <div className="relative">
-                <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-1l-4 4z" />
-                  </svg>
-                </div>
-                <p className="ml-16 text-lg leading-6 font-medium text-gray-900">
-                  Emails Personalizáveis
-                </p>
-                <dd className="mt-2 ml-16 text-base text-gray-500">
-                  Personalize completamente o corpo dos emails com HTML, 
-                  placeholders dinâmicos e templates por modalidade.
-                </dd>
-              </div>
-
-              <div className="relative">
-                <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                </div>
-                <p className="ml-16 text-lg leading-6 font-medium text-gray-900">
-                  Modalidade Dupla
-                </p>
-                <dd className="mt-2 ml-16 text-base text-gray-500">
-                  Coleta manual (influenciador envia dados) ou automática 
-                  (coleta direta das APIs das redes sociais).
                 </dd>
               </div>
 
@@ -257,8 +288,15 @@ const Home = () => {
               Ver Dashboard
             </Link>
             <Link
-              to="/cadastro"
+              to="/campanhas"
               className="inline-flex items-center px-6 py-3 bg-purple-600 text-white font-medium rounded-md hover:bg-purple-700 transition-colors"
+            >
+              <Calendar className="h-5 w-5 mr-2" />
+              Criar Campanha
+            </Link>
+            <Link
+              to="/cadastro"
+              className="inline-flex items-center px-6 py-3 bg-green-600 text-white font-medium rounded-md hover:bg-green-700 transition-colors"
             >
               <UserPlus className="h-5 w-5 mr-2" />
               Cadastrar Influenciador
