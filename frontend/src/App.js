@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import CadastroInfluenciador from "./components/CadastroInfluenciador";
 import ListaInfluenciadores from "./components/ListaInfluenciadores";
 import ConfiguracaoEmail from "./components/ConfiguracaoEmail";
+import Dashboard from "./components/Dashboard";
 import Home from "./components/Home";
 
 function App() {
@@ -15,6 +16,7 @@ function App() {
           <Route path="/cadastro" element={<CadastroInfluenciador />} />
           <Route path="/influenciadores" element={<ListaInfluenciadores />} />
           <Route path="/configuracao" element={<ConfiguracaoEmail />} />
+          <Route path="/dashboard" element={<Dashboard />} />
         </Routes>
       </BrowserRouter>
     </div>

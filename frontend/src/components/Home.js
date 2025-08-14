@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Users, Settings, UserPlus, BarChart3 } from "lucide-react";
+import { Users, Settings, UserPlus, BarChart3, TrendingUp, Calendar } from "lucide-react";
 
 const Home = () => {
   return (
@@ -16,6 +16,13 @@ const Home = () => {
               </h1>
             </div>
             <nav className="hidden md:flex space-x-8">
+              <Link 
+                to="/dashboard" 
+                className="text-gray-600 hover:text-blue-600 transition-colors flex items-center"
+              >
+                <TrendingUp className="h-4 w-4 mr-1" />
+                Dashboard
+              </Link>
               <Link 
                 to="/cadastro" 
                 className="text-gray-600 hover:text-blue-600 transition-colors"
@@ -53,7 +60,33 @@ const Home = () => {
         </div>
 
         {/* Feature Cards */}
-        <div className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Dashboard Card */}
+          <Link
+            to="/dashboard"
+            className="relative group bg-gradient-to-br from-blue-500 to-blue-600 p-6 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue-500 rounded-lg shadow-lg hover:shadow-xl transition-all text-white"
+          >
+            <div>
+              <span className="rounded-lg inline-flex p-3 bg-white/20 text-white ring-4 ring-white/10">
+                <TrendingUp className="h-6 w-6" />
+              </span>
+            </div>
+            <div className="mt-8">
+              <h3 className="text-lg font-medium text-white">
+                📊 Dashboard de Resultados
+              </h3>
+              <p className="mt-2 text-sm text-blue-100">
+                Visualize métricas, performance de campanhas e estatísticas 
+                detalhadas dos influenciadores.
+              </p>
+            </div>
+            <span className="pointer-events-none absolute top-6 right-6 text-white/70 group-hover:text-white/90">
+              <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24">
+                <path d="m11.293 17.293 1.414 1.414L19.414 12l-6.707-6.707-1.414 1.414L15.586 11H6v2h9.586l-4.293 4.293z" />
+              </svg>
+            </span>
+          </Link>
+
           {/* Cadastro Card */}
           <Link
             to="/cadastro"
@@ -121,8 +154,8 @@ const Home = () => {
                 Configuração de Email
               </h3>
               <p className="mt-2 text-sm text-gray-500">
-                Configure as credenciais de email e personalize as mensagens 
-                enviadas aos influenciadores.
+                Configure credenciais de email e personalize completamente as 
+                mensagens enviadas aos influenciadores.
               </p>
             </div>
             <span className="pointer-events-none absolute top-6 right-6 text-gray-300 group-hover:text-gray-400">
@@ -149,15 +182,30 @@ const Home = () => {
               <div className="relative">
                 <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
                   <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                </div>
+                <p className="ml-16 text-lg leading-6 font-medium text-gray-900">
+                  Dashboard Avançado
+                </p>
+                <dd className="mt-2 ml-16 text-base text-gray-500">
+                  Visualize métricas em tempo real, performance por rede social, 
+                  engagement rates e crescimento de campanhas.
+                </dd>
+              </div>
+
+              <div className="relative">
+                <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
+                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-1l-4 4z" />
                   </svg>
                 </div>
                 <p className="ml-16 text-lg leading-6 font-medium text-gray-900">
-                  Sistema de Email Automático
+                  Emails Personalizáveis
                 </p>
                 <dd className="mt-2 ml-16 text-base text-gray-500">
-                  Envio automático de instruções personalizadas para cada modalidade 
-                  (manual ou automática) assim que o influenciador se cadastra.
+                  Personalize completamente o corpo dos emails com HTML, 
+                  placeholders dinâmicos e templates por modalidade.
                 </dd>
               </div>
 
@@ -179,34 +227,42 @@ const Home = () => {
               <div className="relative">
                 <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
                   <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                </div>
-                <p className="ml-16 text-lg leading-6 font-medium text-gray-900">
-                  Segurança e Privacidade
-                </p>
-                <dd className="mt-2 ml-16 text-base text-gray-500">
-                  Coleta apenas dados públicos, respeitando a privacidade dos 
-                  influenciadores e seguindo as diretrizes da LGPD.
-                </dd>
-              </div>
-
-              <div className="relative">
-                <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
                 </div>
                 <p className="ml-16 text-lg leading-6 font-medium text-gray-900">
-                  Configuração Personalizada
+                  Solução Comercial
                 </p>
                 <dd className="mt-2 ml-16 text-base text-gray-500">
-                  Configure emails, mensagens e integrações específicas para 
-                  cada cliente. Sistema adaptável para diferentes empresas.
+                  Sistema totalmente adaptável para diferentes clientes, 
+                  com personalização completa de marca e comunicação.
                 </dd>
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="mt-16 text-center">
+          <h3 className="text-2xl font-bold text-gray-900 mb-8">
+            Comece Agora
+          </h3>
+          <div className="flex flex-col sm:flex-row justify-center gap-4">
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center px-6 py-3 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 transition-colors"
+            >
+              <TrendingUp className="h-5 w-5 mr-2" />
+              Ver Dashboard
+            </Link>
+            <Link
+              to="/cadastro"
+              className="inline-flex items-center px-6 py-3 bg-purple-600 text-white font-medium rounded-md hover:bg-purple-700 transition-colors"
+            >
+              <UserPlus className="h-5 w-5 mr-2" />
+              Cadastrar Influenciador
+            </Link>
           </div>
         </div>
       </main>
